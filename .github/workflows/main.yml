@@ -81,16 +81,17 @@ jobs:
                           if not chat_id:
                               continue
 
+                          sub_link = f"{PAGE_URL}/configs.txt"
                           reply = (
-                              f"⚡ <b>پنل مدیریت اختصاصی ZELVOX</b>\n\n"
-                              f"🔗 <b>لینک ورود به پنل:</b>\n{PAGE_URL}\n\n"
-                              f"🔐 <b>نام کاربری:</b> <code>admin</code>\n"
-                              f"🔑 <b>رمز عبور:</b> <code>admin</code>\n\n"
-                              f"✨ در این پنل می‌توانید بیش از ۵۰۰ کانفیگ باکیفیت بسازید و مدیریت کنید."
+                              f"⚡ <b>لینک اختصاصی کانفیگ‌های ZELVOX</b>\n\n"
+                              f"🔗 <b>لینک مستقیم سابسکریپشن (بیش از ۵۰۰ کانفیگ فعال):</b>\n"
+                              f"<code>{sub_link}</code>\n\n"
+                              f"🚀 <b>ورود به پنل مدیریت:</b>\n{PAGE_URL}\n"
+                              f"🔐 <code>admin</code> | 🔑 <code>admin</code>"
                           )
                           kb = [
+                              [{"text": "📋 کپی و ورود به سابسکریپشن", "url": sub_link}],
                               [{"text": "🚀 ورود به پنل ZELVOX", "url": PAGE_URL}],
-                              [{"text": "🔄 دریافت لینک جدید", "callback_data": "get_panel"}],
                               [{"text": "📢 کانال تلگرام Zelvoxhub", "url": "https://t.me/Zelvoxhub"}]
                           ]
                           tg_api("sendMessage", {
