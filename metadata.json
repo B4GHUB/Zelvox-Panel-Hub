@@ -1,0 +1,6 @@
+{
+  "name": "GitHub Workflow Uploader & Telegram Bot Assistant",
+  "description": "Upload GitHub Actions workflow files and manage Telegram bot configuration easily.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
