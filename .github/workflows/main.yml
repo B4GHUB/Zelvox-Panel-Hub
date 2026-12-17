@@ -1,0 +1,123 @@
+name: ZELVOX Panel & Telegram Bot
+
+on:
+  push:
+    branches: [ main, master ]
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "zelvox-pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Build ZELVOX Panel
+        run: npm run build
+
+      - name: Run Telegram Bot Long Polling
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          PAGE_URL: ${{ steps.deployment.outputs.page_url || 'https://B4GHUB.github.io/Zelvox-Panel-Hub' }}
+        run: |
+          python3 - << 'PYEOF'
+          import os, json, time, urllib.request
+
+          BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
+          PAGE_URL = os.environ.get("PAGE_URL", "").strip().rstrip("/")
+          if not PAGE_URL and os.environ.get("GITHUB_REPOSITORY"):
+              owner, repo = os.environ["GITHUB_REPOSITORY"].split("/", 1)
+              PAGE_URL = f"https://{owner}.github.io" if repo.lower() == f"{owner.lower()}.github.io" else f"https://{owner}.github.io/{repo}"
+
+          def tg_api(method, payload=None):
+              url = f"https://api.telegram.org/bot{BOT_TOKEN}/{method}"
+              data = json.dumps(payload or {}).encode("utf-8")
+              req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+              try:
+                  with urllib.request.urlopen(req, timeout=35) as resp:
+                      return json.loads(resp.read().decode("utf-8"))
+              except Exception as e:
+                  return {"ok": False, "description": str(e)}
+
+          if BOT_TOKEN:
+              tg_api("deleteWebhook", {"drop_pending_updates": False})
+              offset = 0
+              start_time = time.time()
+              
+              print("Bot polling started...")
+              while time.time() - start_time < 270:
+                  res = tg_api("getUpdates", {"offset": offset, "timeout": 25})
+                  if res.get("ok"):
+                      for upd in res.get("result", []):
+                          offset = upd["update_id"] + 1
+                          msg = upd.get("message")
+                          cb = upd.get("callback_query")
+                          chat_id = msg["chat"]["id"] if msg else (cb["message"]["chat"]["id"] if cb else None)
+                          if cb:
+                              tg_api("answerCallbackQuery", {"callback_query_id": cb["id"]})
+                          if not chat_id:
+                              continue
+
+                          reply = (
+                              f"⚡ <b>پنل مدیریت اختصاصی ZELVOX</b>\n\n"
+                              f"🔗 <b>لینک ورود به پنل:</b>\n{PAGE_URL}\n\n"
+                              f"🔐 <b>نام کاربری:</b> <code>admin</code>\n"
+                              f"🔑 <b>رمز عبور:</b> <code>admin</code>\n\n"
+                              f"✨ در این پنل می‌توانید به راحتی کانفیگ‌های جدید با حجم و زمان دلخواه بسازید."
+                          )
+                          kb = [
+                              [{"text": "🚀 ورود به پنل ZELVOX", "url": PAGE_URL}],
+                              [{"text": "🔄 دریافت لینک جدید", "callback_data": "get_panel"}],
+                              [{"text": "📢 کانال تلگرام Zelvoxhub", "url": "https://t.me/Zelvoxhub"}]
+                          ]
+                          tg_api("sendMessage", {
+                              "chat_id": chat_id,
+                              "text": reply,
+                              "parse_mode": "HTML",
+                              "disable_web_page_preview": True,
+                              "reply_markup": {"inline_keyboard": kb}
+                          })
+                  time.sleep(1)
+          PYEOF
+
+      - name: Setup Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Prepare Artifact
+        run: |
+          mkdir -p _site
+          cp -r dist/* _site/
+          if [ -f configs.txt ]; then cp configs.txt _site/; fi
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '_site'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
